@@ -286,3 +286,23 @@ def remove_dc_time_domain(signal):
     result.samples = idft(amplitudes, phases)
 
     return result
+
+def convolution(signal1, signal2):
+    if signal1.n == 0 or signal2.n == 0:
+        raise ValueError("Signals must have at least one sample")
+
+    result_n = signal1.n + signal2.n - 1
+    result = Signal(signal1.signal_type, False, result_n)
+
+    start_index = signal1.indices[0] + signal2.indices[0]
+    result.indices = [start_index + i for i in range(result_n)]
+
+    for n in range(result_n):
+        total = 0
+        for k in range(signal1.n):
+            j = n - k
+            if 0 <= j < signal2.n:
+                total += signal1.samples[k] * signal2.samples[j]
+        result.samples.append(total)
+
+    return result

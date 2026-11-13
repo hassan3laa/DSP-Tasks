@@ -105,7 +105,8 @@ class SignalGUI:
             "Folding",
             "Shifting and Folding",
             "Delay/Advance Folded Signal",
-            "Remove DC (Time Domain)"
+            "Remove DC (Time Domain)",
+            "Convolution"
 
         ]
 
@@ -420,6 +421,9 @@ class SignalGUI:
 
         elif operation == "Remove DC (Time Domain)":
             self.remove_dc_time_domain()
+
+        elif operation == "Convolution":
+            self.convolution()
 
     def display_signal(self):
         if len(self.signal_paths) != 1:
@@ -1352,6 +1356,39 @@ class SignalGUI:
             "DC Removed (Time Domain)"
         )
 
+    def convolution(self):
+        if len(self.signal_paths) != 2:
+            messagebox.showerror(
+                "Error",
+                "Please set the number of signals to 2."
+            )
+            return
+
+        if self.signal_paths[0] == "" or self.signal_paths[1] == "":
+            messagebox.showerror(
+                "Error",
+                "Please select both signal files."
+            )
+            return
+
+        try:
+            signal1 = read_signal(self.signal_paths[0])
+            signal2 = read_signal(self.signal_paths[1])
+            result = convolution(signal1, signal2)
+        except ValueError as error:
+            messagebox.showerror("Error", str(error))
+            return
+
+        output_path = filedialog.asksaveasfilename(
+            title="Save Convolution Result",
+            defaultextension=".txt",
+            filetypes=[("Text Files", "*.txt")]
+        )
+
+        if output_path:
+            write_signal(result, output_path)
+
+        plot_signal(result, "Convolution Result")
 
 root = tk.Tk()
 
