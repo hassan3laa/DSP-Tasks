@@ -106,7 +106,8 @@ class SignalGUI:
             "Shifting and Folding",
             "Delay/Advance Folded Signal",
             "Remove DC (Time Domain)",
-            "Convolution"
+            "Convolution",
+            "Correlation"
 
         ]
 
@@ -424,6 +425,9 @@ class SignalGUI:
 
         elif operation == "Convolution":
             self.convolution()
+
+        elif operation == "Correlation":
+            self.correlation()
 
     def display_signal(self):
         if len(self.signal_paths) != 1:
@@ -1389,6 +1393,51 @@ class SignalGUI:
             write_signal(result, output_path)
 
         plot_signal(result, "Convolution Result")
+
+    def correlation(self):
+        if len(self.signal_paths) not in (1, 2):
+            messagebox.showerror(
+                "Error",
+                "Please select either one or two signals."
+            )
+            return
+
+        if any(path == "" for path in self.signal_paths):
+            messagebox.showerror(
+                "Error",
+                "Please select all required signals."
+            )
+            return
+
+        try:
+            signal1 = read_signal(self.signal_paths[0])
+
+            if len(self.signal_paths) == 1:
+                # Auto-correlation
+                signal2 = signal1
+                title = "Normalized Auto-Correlation"
+            else:
+                # Cross-correlation
+                signal2 = read_signal(self.signal_paths[1])
+                title = "Normalized Cross-Correlation"
+
+            result = normalized_correlation(signal1, signal2)
+
+        except ValueError as error:
+            messagebox.showerror("Error", str(error))
+            return
+
+        output_path = filedialog.asksaveasfilename(
+            title="Save Correlation Result",
+            defaultextension=".txt",
+            filetypes=[("Text Files", "*.txt")]
+        )
+
+        if output_path:
+            write_signal(result, output_path)
+
+        plot_signal(result, title)
+
 
 root = tk.Tk()
 

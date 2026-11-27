@@ -306,3 +306,68 @@ def convolution(signal1, signal2):
         result.samples.append(total)
 
     return result
+
+
+def normalized_correlation(signal1, signal2):
+    if signal1.signal_type != 0 or signal2.signal_type != 0:
+        raise ValueError("Correlation requires time-domain signals.")
+
+    x = signal1.samples
+    y = signal2.samples
+
+    if len(x) == 0 or len(y) == 0:
+        raise ValueError("Signals must contain samples.")
+
+    energy1 = sum(value ** 2 for value in x)
+    energy2 = sum(value ** 2 for value in y)
+
+    denominator = math.sqrt(energy1 * energy2)
+
+    if denominator == 0:
+        raise ValueError("Cannot normalize correlation of a zero-energy signal.")
+
+    result_samples = []
+
+    if len(x) == len(y):
+        n = len(x)
+
+        for lag in range(n):
+            total = 0
+
+            for i in range(n):
+                j = (i + lag) % n
+                total += x[i] * y[j]
+
+            result_samples.append(total / denominator)
+
+    else:
+        if not signal1.is_periodic or not signal2.is_periodic:
+            raise ValueError("Signals with different lengths must be periodic.")
+
+        lags = (
+            [0]
+            + list(range(-1, -len(y), -1))
+            + list(range(len(x) - 1, 0, -1))
+        )
+
+        for lag in lags:
+            total = 0
+
+            for i in range(len(x)):
+                j = i - lag
+
+                if 0 <= j < len(y):
+                    total += x[i] * y[j]
+
+            result_samples.append(total / denominator)
+
+    result = Signal(
+        0,
+        signal1.is_periodic and signal2.is_periodic,
+        len(result_samples)
+    )
+
+    result.indices = list(range(len(result_samples)))
+    result.samples = result_samples
+
+    return result
