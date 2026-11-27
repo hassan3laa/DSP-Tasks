@@ -107,7 +107,8 @@ class SignalGUI:
             "Delay/Advance Folded Signal",
             "Remove DC (Time Domain)",
             "Convolution",
-            "Correlation"
+            "Correlation",
+            "Time Analysis"
 
         ]
 
@@ -234,6 +235,19 @@ class SignalGUI:
 
         self.delay_frame = tk.Frame(root)
 
+        self.time_analysis_frame = tk.Frame(root)
+
+        tk.Label(
+            self.time_analysis_frame,
+            text="Sampling Period Ts (s):"
+        ).pack(side=tk.LEFT)
+
+        self.sampling_period_entry = tk.Entry(
+            self.time_analysis_frame,
+            width=10
+        )
+        self.sampling_period_entry.pack(side=tk.LEFT, padx=10)
+
         self.delay_direction = tk.StringVar()
         self.delay_direction.set("Delay")
 
@@ -254,6 +268,19 @@ class SignalGUI:
             width=10
         )
         self.delay_entry.pack(side=tk.LEFT, padx=5)
+
+        self.time_analysis_frame = tk.Frame(root)
+
+        tk.Label(
+            self.time_analysis_frame,
+            text="Sampling Period Ts (s):"
+        ).pack(side=tk.LEFT)
+
+        self.sampling_period_entry = tk.Entry(
+            self.time_analysis_frame,
+            width=10
+        )
+        self.sampling_period_entry.pack(side=tk.LEFT, padx=10)
 
         tk.Button(
             root,
@@ -331,6 +358,7 @@ class SignalGUI:
         self.shift_frame.pack_forget()
         self.shift_frame.pack_forget()
         self.delay_frame.pack_forget()
+        self.time_analysis_frame.pack_forget()
 
         if operation == "Multiplication":
             self.constant_frame.pack(pady=5)
@@ -359,6 +387,9 @@ class SignalGUI:
 
         elif operation == "Delay/Advance Folded Signal":
             self.delay_frame.pack(pady=5)
+
+        elif operation == "Time Analysis":
+            self.time_analysis_frame.pack(pady=5)
 
     def execute(self):
         operation = self.operation.get()
@@ -428,6 +459,9 @@ class SignalGUI:
 
         elif operation == "Correlation":
             self.correlation()
+
+        elif operation == "Time Analysis":
+            self.time_analysis()
 
     def display_signal(self):
         if len(self.signal_paths) != 1:
@@ -1438,6 +1472,35 @@ class SignalGUI:
 
         plot_signal(result, title)
 
+    def time_analysis(self):
+        if len(self.signal_paths) != 2:
+            messagebox.showerror(
+                "Error",
+                "Please set the number of signals to 2."
+            )
+            return
+
+        if self.signal_paths[0] == "" or self.signal_paths[1] == "":
+            messagebox.showerror(
+                "Error",
+                "Please select both signal files."
+            )
+            return
+
+        try:
+            sampling_period = float(self.sampling_period_entry.get())
+            signal1 = read_signal(self.signal_paths[0])
+            signal2 = read_signal(self.signal_paths[1])
+
+            delay = time_delay_analysis(signal1, signal2, sampling_period)
+
+            messagebox.showinfo(
+                "Time Delay Analysis",
+                f"Estimated Time Delay: {delay:.6g} seconds"
+            )
+
+        except ValueError as error:
+            messagebox.showerror("Error", str(error))
 
 root = tk.Tk()
 

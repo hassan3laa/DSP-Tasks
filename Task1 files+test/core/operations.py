@@ -371,3 +371,31 @@ def normalized_correlation(signal1, signal2):
     result.samples = result_samples
 
     return result
+
+def time_delay_analysis(signal1, signal2, sampling_period):
+    if sampling_period <= 0:
+        raise ValueError("Sampling period must be positive.")
+
+    if not signal1.is_periodic or not signal2.is_periodic:
+        raise ValueError("Both signals must be periodic.")
+
+    if signal1.n != signal2.n:
+        raise ValueError("Periodic signals must have the same number of samples.")
+
+    # Compute periodic normalized cross-correlation
+    correlation_signal = normalized_correlation(signal1, signal2)
+    corr_samples = correlation_signal.samples
+
+    # Find the lag index corresponding to the peak correlation magnitude
+    max_corr_index = 0
+    max_corr_value = abs(corr_samples[0])
+
+    for i in range(1, len(corr_samples)):
+        if abs(corr_samples[i]) > max_corr_value:
+            max_corr_value = abs(corr_samples[i])
+            max_corr_index = i
+
+    # Delay = lag index * Ts
+    delay = max_corr_index * sampling_period
+
+    return delay
