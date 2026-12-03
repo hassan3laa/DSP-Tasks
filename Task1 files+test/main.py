@@ -12,6 +12,8 @@ from Task2.Quantization.Quantization import quantize_signal
 from Task2.Quantization.QuanTest1 import QuantizationTest1
 from Task2.Quantization.QuanTest2 import QuantizationTest2
 
+from Task8.CompareSignal import Compare_Signals
+
 import sys
 from docx import Document
 
@@ -108,7 +110,8 @@ class SignalGUI:
             "Remove DC (Time Domain)",
             "Convolution",
             "Correlation",
-            "Time Analysis"
+            "Time Analysis",
+            "FIR Filtering"
 
         ]
 
@@ -282,6 +285,48 @@ class SignalGUI:
         )
         self.sampling_period_entry.pack(side=tk.LEFT, padx=10)
 
+
+        self.fir_frame = tk.Frame(root)
+
+        tk.Label(self.fir_frame, text="Filter Type:").grid(row=0, column=0, padx=5, pady=3)
+
+        self.fir_type = tk.StringVar()
+        self.fir_type.set("Low pass")
+
+        tk.OptionMenu(
+            self.fir_frame,
+            self.fir_type,
+            "Low pass",
+            "High pass",
+            "Band pass",
+            "Band stop"
+        ).grid(row=0, column=1, padx=5, pady=3)
+
+        tk.Label(self.fir_frame, text="Sampling Frequency:").grid(row=1, column=0, padx=5, pady=3)
+        self.fir_fs_entry = tk.Entry(self.fir_frame, width=12)
+        self.fir_fs_entry.grid(row=1, column=1, padx=5, pady=3)
+
+        tk.Label(self.fir_frame, text="Cutoff Frequency:").grid(row=2, column=0, padx=5, pady=3)
+        self.fir_cutoff_entry = tk.Entry(self.fir_frame, width=12)
+        self.fir_cutoff_entry.grid(row=2, column=1, padx=5, pady=3)
+
+        tk.Label(self.fir_frame, text="F1:").grid(row=3, column=0, padx=5, pady=3)
+        self.fir_f1_entry = tk.Entry(self.fir_frame, width=12)
+        self.fir_f1_entry.grid(row=3, column=1, padx=5, pady=3)
+
+        tk.Label(self.fir_frame, text="F2:").grid(row=4, column=0, padx=5, pady=3)
+        self.fir_f2_entry = tk.Entry(self.fir_frame, width=12)
+        self.fir_f2_entry.grid(row=4, column=1, padx=5, pady=3)
+
+        tk.Label(self.fir_frame, text="Stop Attenuation (dB):").grid(row=5, column=0, padx=5, pady=3)
+        self.fir_attenuation_entry = tk.Entry(self.fir_frame, width=12)
+        self.fir_attenuation_entry.grid(row=5, column=1, padx=5, pady=3)
+
+        tk.Label(self.fir_frame, text="Transition Band:").grid(row=6, column=0, padx=5, pady=3)
+        self.fir_transition_entry = tk.Entry(self.fir_frame, width=12)
+        self.fir_transition_entry.grid(row=6, column=1, padx=5, pady=3)
+
+
         tk.Button(
             root,
             text="Execute",
@@ -359,6 +404,7 @@ class SignalGUI:
         self.shift_frame.pack_forget()
         self.delay_frame.pack_forget()
         self.time_analysis_frame.pack_forget()
+        self.fir_frame.pack_forget()
 
         if operation == "Multiplication":
             self.constant_frame.pack(pady=5)
@@ -390,6 +436,9 @@ class SignalGUI:
 
         elif operation == "Time Analysis":
             self.time_analysis_frame.pack(pady=5)
+
+        elif operation == "FIR Filtering":
+            self.fir_frame.pack(pady=5)
 
     def execute(self):
         operation = self.operation.get()
@@ -462,6 +511,9 @@ class SignalGUI:
 
         elif operation == "Time Analysis":
             self.time_analysis()
+
+        elif operation == "FIR Filtering":
+            self.fir_filter()
 
     def display_signal(self):
         if len(self.signal_paths) != 1:
@@ -1501,6 +1553,102 @@ class SignalGUI:
 
         except ValueError as error:
             messagebox.showerror("Error", str(error))
+
+    def fir_filter(self):
+        try:
+            filter_type = self.fir_type.get()
+
+            sampling_frequency = float(self.fir_fs_entry.get())
+            stop_attenuation = float(self.fir_attenuation_entry.get())
+            transition_band = float(self.fir_transition_entry.get())
+
+            cutoff = None
+            f1 = None
+            f2 = None
+
+            if filter_type in ("Low pass", "High pass"):
+                cutoff = float(self.fir_cutoff_entry.get())
+            else:
+                f1 = float(self.fir_f1_entry.get())
+                f2 = float(self.fir_f2_entry.get())
+
+            coefficients, window_name = design_fir_filter(
+                filter_type,
+                sampling_frequency,
+                stop_attenuation,
+                transition_band,
+                cutoff,
+                f1,
+                f2
+            )
+
+            # Check whether an input signal was selected
+            has_input = (
+                    len(self.signal_paths) > 0
+                    and bool(self.signal_paths[0])
+            )
+
+            # Coefficients-only test cases
+            if not has_input:
+                expected_path = filedialog.askopenfilename(
+                    title="Select Expected Coefficients File",
+                    filetypes=[("Text Files", "*.txt")]
+                )
+
+                if not expected_path:
+                    return
+
+                passed = Compare_Signals(
+                    expected_path,
+                    coefficients.indices,
+                    coefficients.samples
+                )
+
+                messagebox.showinfo(
+                    "FIR Test Result",
+                    f"Filter: {filter_type}\n"
+                    f"Window: {window_name}\n"
+                    f"Number of coefficients: {coefficients.n}\n\n"
+                    f"Result: {'PASSED' if passed is not False else 'FAILED'}"
+                )
+
+                return
+
+            # Filtering test cases
+            if len(self.signal_paths) != 1:
+                raise ValueError("Please select exactly one input signal.")
+
+            input_signal = read_signal(self.signal_paths[0])
+
+            result = apply_fir_filter(input_signal, coefficients)
+
+            plot_signal(result, "FIR Filtered Signal")
+
+            expected_path = filedialog.askopenfilename(
+                title="Select Expected Filtered Signal",
+                filetypes=[("Text Files", "*.txt")]
+            )
+
+            if not expected_path:
+                return
+
+            passed = Compare_Signals(
+                expected_path,
+                result.indices,
+                result.samples
+            )
+
+            messagebox.showinfo(
+                "FIR Test Result",
+                f"Filter: {filter_type}\n"
+                f"Window: {window_name}\n"
+                f"Number of coefficients: {coefficients.n}\n\n"
+                f"Result: {'PASSED' if passed is not False else 'FAILED'}"
+            )
+
+        except (ValueError, IndexError) as error:
+            messagebox.showerror("Error", str(error))
+
 
 root = tk.Tk()
 

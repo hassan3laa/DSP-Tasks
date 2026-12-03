@@ -1,7 +1,7 @@
 def write_signal(signal, filepath):
     with open(filepath, "w") as file:
         file.write(str(signal.signal_type) + "\n")
-        file.write(str(signal.is_periodic) + "\n")
+        file.write(str(int(signal.is_periodic)) + "\n")
         file.write(str(signal.n) + "\n")
 
         if signal.signal_type == 0:

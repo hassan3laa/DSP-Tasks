@@ -399,3 +399,185 @@ def time_delay_analysis(signal1, signal2, sampling_period):
     delay = max_corr_index * sampling_period
 
     return delay
+
+
+
+def choose_fir_window(stop_attenuation):
+    if stop_attenuation <= 21:
+        return "Rectangular", 0.9
+    elif stop_attenuation <= 44:
+        return "Hanning", 3.1
+    elif stop_attenuation <= 53:
+        return "Hamming", 3.3
+    elif stop_attenuation <= 74:
+        return "Blackman", 5.5
+    else:
+        raise ValueError("Stop attenuation must be between 0 and 74 dB.")
+
+
+def calculate_fir_window(window_name, n, index):
+    angle = 2 * math.pi * index / (n - 1)
+
+    if window_name == "Rectangular":
+        return 1
+
+    elif window_name == "Hanning":
+        return 0.5 - 0.5 * math.cos(angle)
+
+    elif window_name == "Hamming":
+        return 0.54 - 0.46 * math.cos(angle)
+
+    elif window_name == "Blackman":
+        return (
+            0.42
+            - 0.5 * math.cos(angle)
+            + 0.08 * math.cos(2 * angle)
+        )
+
+
+def ideal_low_pass(normalized_cutoff, index):
+    if index == 0:
+        return 2 * normalized_cutoff
+
+    return (
+        math.sin(2 * math.pi * normalized_cutoff * index)
+        / (math.pi * index)
+    )
+
+
+def calculate_ideal_fir(filter_type, frequencies, index):
+    if filter_type == "Low pass":
+        return ideal_low_pass(frequencies[0], index)
+
+    elif filter_type == "High pass":
+        if index == 0:
+            return 1 - 2 * frequencies[0]
+
+        return -ideal_low_pass(frequencies[0], index)
+
+    elif filter_type == "Band pass":
+        return (
+            ideal_low_pass(frequencies[1], index)
+            - ideal_low_pass(frequencies[0], index)
+        )
+
+    elif filter_type == "Band stop":
+        band_pass = (
+            ideal_low_pass(frequencies[1], index)
+            - ideal_low_pass(frequencies[0], index)
+        )
+
+        if index == 0:
+            return 1 - band_pass
+
+        return -band_pass
+
+    raise ValueError("Invalid filter type.")
+
+
+def design_fir_filter(
+    filter_type,
+    sampling_frequency,
+    stop_attenuation,
+    transition_band,
+    cutoff=None,
+    f1=None,
+    f2=None
+):
+    if sampling_frequency <= 0:
+        raise ValueError("Sampling frequency must be positive.")
+
+    if transition_band <= 0:
+        raise ValueError("Transition band must be positive.")
+
+    if stop_attenuation <= 0:
+        raise ValueError("Stop attenuation must be positive.")
+
+    window_name, window_constant = choose_fir_window(stop_attenuation)
+
+    normalized_transition = transition_band / sampling_frequency
+
+    n = math.ceil(window_constant / normalized_transition)
+
+    # N must be odd
+    if n % 2 == 0:
+        n += 1
+
+    half_transition = transition_band / 2
+
+    if filter_type == "Low pass":
+        if cutoff is None or not 0 < cutoff < sampling_frequency / 2:
+            raise ValueError("Invalid cutoff frequency.")
+
+        frequencies = [
+            (cutoff + half_transition) / sampling_frequency
+        ]
+
+    elif filter_type == "High pass":
+        if cutoff is None or not 0 < cutoff < sampling_frequency / 2:
+            raise ValueError("Invalid cutoff frequency.")
+
+        frequencies = [
+            (cutoff - half_transition) / sampling_frequency
+        ]
+
+    elif filter_type == "Band pass":
+        if f1 is None or f2 is None:
+            raise ValueError("Enter F1 and F2.")
+
+        if not 0 < f1 < f2 < sampling_frequency / 2:
+            raise ValueError("Invalid F1 or F2 frequencies.")
+
+        frequencies = [
+            (f1 - half_transition) / sampling_frequency,
+            (f2 + half_transition) / sampling_frequency
+        ]
+
+    elif filter_type == "Band stop":
+        if f1 is None or f2 is None:
+            raise ValueError("Enter F1 and F2.")
+
+        if not 0 < f1 < f2 < sampling_frequency / 2:
+            raise ValueError("Invalid F1 or F2 frequencies.")
+
+        frequencies = [
+            (f1 + half_transition) / sampling_frequency,
+            (f2 - half_transition) / sampling_frequency
+        ]
+
+    else:
+        raise ValueError("Invalid filter type.")
+
+    if any(f <= 0 or f >= 0.5 for f in frequencies):
+        raise ValueError("Adjusted frequencies must be between 0 and Fs/2.")
+
+    middle = n // 2
+
+    coefficients = Signal(0, False, n)
+    coefficients.indices = list(range(-middle, middle + 1))
+
+    for i in range(n):
+        index = i - middle
+
+        ideal_value = calculate_ideal_fir(
+            filter_type,
+            frequencies,
+            index
+        )
+
+        window_value = calculate_fir_window(
+            window_name,
+            n,
+            i
+        )
+
+        coefficients.samples.append(ideal_value * window_value)
+
+    return coefficients, window_name
+
+
+def apply_fir_filter(input_signal, coefficients):
+    if input_signal.signal_type != 0:
+        raise ValueError("FIR filtering requires a time-domain signal.")
+
+    return convolution(input_signal, coefficients)
